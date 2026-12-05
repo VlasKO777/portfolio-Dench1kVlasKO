@@ -27,12 +27,20 @@
   // ---------- Вивід карток ----------
 
   // Сертифікат з бейджем веде на Credly (там Cisco підтверджує, кому він виданий).
-  // Без бейджа — відкривається скан сертифіката на весь екран.
+  // Без бейджа — посилання на скан, який скрипт відкриває у вікні перегляду.
+  const certImage = (file) => `assets/img/certs/${file}.webp`;
+  const certsWithoutBadge = CERTS.filter((cert) => !cert[3]);
+
   function renderCerts() {
     $('#certs-list').innerHTML = CERTS.map(([file, title, , badge], i) => {
-      const inner = `
+      const link = badge
+        ? `href="${CREDLY_BADGE_URL}${badge}" target="_blank" rel="noopener" aria-label="${escapeHtml(title)} — перевірити на Credly"`
+        : `href="${certImage(file)}" data-view="${certsWithoutBadge.indexOf(CERTS[i])}" aria-label="${escapeHtml(title)} — відкрити сертифікат"`;
+
+      return `
+      <a class="cert reveal" style="--i: ${i % 6}" ${link}>
         <div class="cert__photo">
-          <img src="assets/img/certs/${escapeHtml(file)}.jpg" alt="Сертифікат ${escapeHtml(title)}" width="1421" height="963" loading="lazy">
+          <img src="${certImage(file)}" alt="" width="1421" height="963" loading="lazy">
         </div>
         <div class="cert__body">
           <div class="cert__no">Nº ${pad(i + 1)} / ${CERTS.length}</div>
@@ -41,14 +49,8 @@
             <span>${badge ? 'Перевірено Cisco · Credly ↗' : 'Cisco Networking Academy'}</span>
             <span class="cert__date">${CERT_DATE}</span>
           </div>
-        </div>`;
-
-      if (badge) {
-        return `<a class="cert reveal" style="--i: ${i % 6}" href="${CREDLY_BADGE_URL}${badge}" target="_blank" rel="noopener"
-          aria-label="${escapeHtml(title)} — перевірити сертифікат на Credly">${inner}</a>`;
-      }
-      return `<button class="cert reveal" type="button" style="--i: ${i % 6}" data-index="${i}"
-        aria-label="Відкрити сертифікат ${escapeHtml(title)}">${inner}</button>`;
+        </div>
+      </a>`;
     }).join('');
   }
 
@@ -309,26 +311,62 @@
   if (canHover && !reduceMotion) {
     const ring = $('.cursor-ring');
     const spot = $('.cursor-spot');
+    const stack = $('.cert-stack');
     let mouseX = innerWidth / 2;
     let mouseY = innerHeight / 3;
     let ringX = mouseX, ringY = mouseY;
     let spotX = mouseX, spotY = mouseY;
+    let following = false;
 
-    window.addEventListener('pointermove', (e) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      ring.classList.toggle('is-hover', !!e.target.closest('a, button'));
-    });
-
-    (function followCursor() {
+    // Кільце і пляма плавно доганяють курсор; коли догнали — анімація зупиняється
+    function followCursor() {
       ringX += (mouseX - ringX) * 0.22;
       ringY += (mouseY - ringY) * 0.22;
       spotX += (mouseX - spotX) * 0.07;
       spotY += (mouseY - spotY) * 0.07;
       ring.style.transform = `translate(${ringX}px, ${ringY}px)`;
       spot.style.transform = `translate(${spotX}px, ${spotY}px)`;
-      requestAnimationFrame(followCursor);
-    })();
+
+      following = Math.abs(mouseX - spotX) + Math.abs(mouseY - spotY) > 0.5;
+      if (following) requestAnimationFrame(followCursor);
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!(e.target instanceof Element)) return;
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      ring.classList.toggle('is-hover', !!e.target.closest('a, button'));
+      if (!following) {
+        following = true;
+        requestAnimationFrame(followCursor);
+      }
+
+      // Паралакс стопки сертифікатів, поки вона на екрані
+      if (stack.getBoundingClientRect().bottom > 0) {
+        const x = e.clientX / innerWidth - 0.5;
+        const y = e.clientY / innerHeight - 0.5;
+        stack.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg) translate3d(${x * 14}px, ${y * 10}px, 0)`;
+      }
+
+      // Нахил карток і підсвітка під курсором
+      const card = e.target.closest('.cert, .card, .tile');
+      if (card) {
+        const rect = card.getBoundingClientRect();
+        const cx = (e.clientX - rect.left) / rect.width;
+        const cy = (e.clientY - rect.top) / rect.height;
+        card.style.setProperty('--mx', cx * 100 + '%');
+        card.style.setProperty('--my', cy * 100 + '%');
+        if (!card.classList.contains('tile')) {
+          card.style.transform = `perspective(1000px) rotateY(${(cx - 0.5) * 8}deg) rotateX(${(0.5 - cy) * 8}deg) translateY(-6px)`;
+        }
+      }
+    }, { passive: true });
+
+    document.addEventListener('pointerout', (e) => {
+      if (!(e.target instanceof Element)) return;
+      const card = e.target.closest('.cert, .card');
+      if (card && !card.contains(e.relatedTarget)) card.style.transform = '';
+    });
 
     // Кнопки трохи тягнуться за курсором
     $$('.magnetic').forEach((btn) => {
@@ -342,35 +380,6 @@
         btn.style.transform = '';
       });
     });
-
-    // Нахил карток і підсвітка під курсором
-    document.addEventListener('pointermove', (e) => {
-      const card = e.target.closest('.cert, .card, .tile');
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = (e.clientY - rect.top) / rect.height;
-      card.style.setProperty('--mx', x * 100 + '%');
-      card.style.setProperty('--my', y * 100 + '%');
-      if (!card.classList.contains('tile')) {
-        card.style.transform = `perspective(1000px) rotateY(${(x - 0.5) * 8}deg) rotateX(${(0.5 - y) * 8}deg) translateY(-6px)`;
-      }
-    });
-
-    document.addEventListener('pointerout', (e) => {
-      const card = e.target.closest('.cert, .card');
-      if (card && !card.contains(e.relatedTarget)) card.style.transform = '';
-    });
-
-    // Паралакс стопки сертифікатів
-    const stack = $('.cert-stack');
-    stack.style.transition = 'transform .9s cubic-bezier(.2, .8, .2, 1)';
-    window.addEventListener('pointermove', (e) => {
-      if (stack.getBoundingClientRect().bottom < 0) return;
-      const x = e.clientX / innerWidth - 0.5;
-      const y = e.clientY / innerHeight - 0.5;
-      stack.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg) translate3d(${x * 14}px, ${y * 10}px, 0)`;
-    });
   }
 
 
@@ -382,23 +391,21 @@
   let lastFocused = null;
   let closeTimer = null;
 
+  // Листаємо тільки сертифікати без бейджа — решта відкривається на Credly
   function showCert(index) {
-    currentCert = (index + CERTS.length) % CERTS.length;
-    const [file, title, id, badge] = CERTS[currentCert];
-
-    const verifyLink = $('#lightbox-verify');
-    verifyLink.hidden = !badge;
-    if (badge) verifyLink.href = CREDLY_BADGE_URL + badge;
+    const total = certsWithoutBadge.length;
+    currentCert = (index + total) % total;
+    const [file, title, id] = certsWithoutBadge[currentCert];
 
     lightboxImg.classList.remove('is-loaded');
     lightboxImg.onload = () => requestAnimationFrame(() => lightboxImg.classList.add('is-loaded'));
-    lightboxImg.src = `assets/img/certs/${file}.jpg`;
+    lightboxImg.src = certImage(file);
     lightboxImg.alt = 'Сертифікат ' + title;
     if (lightboxImg.complete) requestAnimationFrame(() => lightboxImg.classList.add('is-loaded'));
 
     $('#lightbox-title').textContent = title;
     $('#lightbox-id').textContent = `Cert ID: ${id} · ${CERT_DATE}`;
-    $('#lightbox-counter').textContent = `${pad(currentCert + 1)} / ${CERTS.length}`;
+    $('#lightbox-counter').textContent = `${pad(currentCert + 1)} / ${pad(total)}`;
   }
 
   function openLightbox(index) {
@@ -421,8 +428,10 @@
   }
 
   $('#certs-list').addEventListener('click', (e) => {
-    const cert = e.target.closest('button.cert');
-    if (cert) openLightbox(Number(cert.dataset.index));
+    const cert = e.target.closest('.cert[data-view]');
+    if (!cert) return;
+    e.preventDefault();
+    openLightbox(Number(cert.dataset.view));
   });
 
   $('#lightbox-close').addEventListener('click', closeLightbox);
@@ -443,7 +452,7 @@
 
     // Не випускаємо фокус за межі вікна перегляду
     if (e.key === 'Tab') {
-      const focusable = Array.from(lightbox.querySelectorAll('a[href]:not([hidden]), button'));
+      const focusable = Array.from(lightbox.querySelectorAll('button'));
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (e.shiftKey && document.activeElement === first) {

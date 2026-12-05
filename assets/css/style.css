@@ -548,6 +548,7 @@ h2 em {
   perspective: 1600px;
 }
 
+
 .cert-stack__inner {
   position: absolute;
   inset: 0;
@@ -979,13 +980,8 @@ h2 em {
 .cert {
   position: relative;
   display: block;
-  padding: 0;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, #16181b, #101114);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
   transform-style: preserve-3d;
   transition: transform .6s var(--ease), border-color .5s, box-shadow .5s;
 }
@@ -1274,6 +1270,20 @@ h2 em {
   filter: none;
 }
 
+/* Затримка лише для появи, щоб наведення на картки реагувало одразу */
+.js .cert.reveal,
+.js .card.reveal,
+.js .cert-stack.reveal {
+  transition-property: opacity, filter, transform, border-color, box-shadow;
+  transition-duration: 1s, 1s, .6s, .5s, .5s;
+  transition-timing-function: ease, ease, var(--ease), ease, ease;
+  transition-delay: calc(var(--i, 0) * 80ms), calc(var(--i, 0) * 80ms), 0s, 0s, 0s;
+}
+
+.js .cert-stack.reveal {
+  transition-duration: 1s, 1s, .9s, 0s, 0s;
+}
+
 .word {
   display: inline-block;
   vertical-align: top;
@@ -1483,26 +1493,6 @@ h2 em {
   letter-spacing: .06em;
   overflow-wrap: anywhere;
   color: var(--muted);
-}
-
-.lightbox__verify {
-  display: inline-block;
-  margin-top: 8px;
-  font: 500 11.5px var(--font-mono);
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: #fff;
-  border-bottom: 1px solid #ffffff55;
-  transition: border-color .3s, text-shadow .3s;
-}
-
-.lightbox__verify:hover {
-  border-color: #fff;
-  text-shadow: 0 0 10px #ffffff88;
-}
-
-.lightbox__verify[hidden] {
-  display: none;
 }
 
 .lightbox__counter {
