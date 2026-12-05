@@ -26,32 +26,23 @@
 
   // ---------- Вивід карток ----------
 
-  // Сертифікат з бейджем веде на Credly (там Cisco підтверджує, кому він виданий).
-  // Без бейджа — посилання на скан, який скрипт відкриває у вікні перегляду.
-  const certImage = (file) => `assets/img/certs/${file}.webp`;
-  const certsWithoutBadge = CERTS.filter((cert) => !cert[3]);
-
+  // Кожен сертифікат веде на офіційну сторінку перевірки Cisco
   function renderCerts() {
-    $('#certs-list').innerHTML = CERTS.map(([file, title, , badge], i) => {
-      const link = badge
-        ? `href="${CREDLY_BADGE_URL}${badge}" target="_blank" rel="noopener" aria-label="${escapeHtml(title)} — перевірити на Credly"`
-        : `href="${certImage(file)}" data-view="${certsWithoutBadge.indexOf(CERTS[i])}" aria-label="${escapeHtml(title)} — відкрити сертифікат"`;
-
-      return `
-      <a class="cert reveal" style="--i: ${i % 6}" ${link}>
+    $('#certs-list').innerHTML = CERTS.map(([file, title, id], i) => `
+      <a class="cert reveal" style="--i: ${i % 6}" href="${CISCO_VERIFY_URL}${id}" target="_blank" rel="noopener"
+        aria-label="${escapeHtml(title)} — перевірити сертифікат на сайті Cisco">
         <div class="cert__photo">
-          <img src="${certImage(file)}" alt="" width="1421" height="963" loading="lazy">
+          <img src="assets/img/certs/${file}.webp" alt="" width="1421" height="963" loading="lazy">
         </div>
         <div class="cert__body">
           <div class="cert__no">Nº ${pad(i + 1)} / ${CERTS.length}</div>
           <h3>${escapeHtml(title)}</h3>
           <div class="cert__meta">
-            <span>${badge ? 'Перевірено Cisco · Credly ↗' : 'Cisco Networking Academy'}</span>
+            <span>Перевірити на netacad.com ↗</span>
             <span class="cert__date">${CERT_DATE}</span>
           </div>
         </div>
-      </a>`;
-    }).join('');
+      </a>`).join('');
   }
 
   function renderCards(listId, items, baseUrl, icon, type, status) {
@@ -381,89 +372,6 @@
       });
     });
   }
-
-
-  // ---------- Перегляд сертифіката ----------
-
-  const lightbox = $('#lightbox');
-  const lightboxImg = $('#lightbox-img');
-  let currentCert = 0;
-  let lastFocused = null;
-  let closeTimer = null;
-
-  // Листаємо тільки сертифікати без бейджа — решта відкривається на Credly
-  function showCert(index) {
-    const total = certsWithoutBadge.length;
-    currentCert = (index + total) % total;
-    const [file, title, id] = certsWithoutBadge[currentCert];
-
-    lightboxImg.classList.remove('is-loaded');
-    lightboxImg.onload = () => requestAnimationFrame(() => lightboxImg.classList.add('is-loaded'));
-    lightboxImg.src = certImage(file);
-    lightboxImg.alt = 'Сертифікат ' + title;
-    if (lightboxImg.complete) requestAnimationFrame(() => lightboxImg.classList.add('is-loaded'));
-
-    $('#lightbox-title').textContent = title;
-    $('#lightbox-id').textContent = `Cert ID: ${id} · ${CERT_DATE}`;
-    $('#lightbox-counter').textContent = `${pad(currentCert + 1)} / ${pad(total)}`;
-  }
-
-  function openLightbox(index) {
-    clearTimeout(closeTimer);
-    showCert(index);
-    if (!lightbox.hidden) return;
-
-    lastFocused = document.activeElement;
-    lightbox.hidden = false;
-    document.body.style.overflow = 'hidden';
-    requestAnimationFrame(() => lightbox.classList.add('is-open'));
-    $('#lightbox-close').focus();
-  }
-
-  function closeLightbox() {
-    lightbox.classList.remove('is-open');
-    document.body.style.overflow = '';
-    closeTimer = setTimeout(() => { lightbox.hidden = true; }, reduceMotion ? 0 : 500);
-    if (lastFocused) lastFocused.focus();
-  }
-
-  $('#certs-list').addEventListener('click', (e) => {
-    const cert = e.target.closest('.cert[data-view]');
-    if (!cert) return;
-    e.preventDefault();
-    openLightbox(Number(cert.dataset.view));
-  });
-
-  $('#lightbox-close').addEventListener('click', closeLightbox);
-  $('#lightbox-prev').addEventListener('click', () => showCert(currentCert - 1));
-  $('#lightbox-next').addEventListener('click', () => showCert(currentCert + 1));
-
-  // Клік по темному фону закриває перегляд
-  lightbox.addEventListener('click', (e) => {
-    if (e.target.classList.contains('lightbox__stage')) closeLightbox();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (lightbox.hidden || !lightbox.classList.contains('is-open')) return;
-
-    if (e.key === 'Escape') closeLightbox();
-    if (e.key === 'ArrowLeft') showCert(currentCert - 1);
-    if (e.key === 'ArrowRight') showCert(currentCert + 1);
-
-    // Не випускаємо фокус за межі вікна перегляду
-    if (e.key === 'Tab') {
-      const focusable = Array.from(lightbox.querySelectorAll('button'));
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  });
 
 
   // ---------- Дощ на фоні ----------
