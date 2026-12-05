@@ -489,7 +489,7 @@ $$('[data-split]').forEach((el,k)=>{el.innerHTML=el.textContent.split(' ').map((
 /* ================= INTRO ================= */
 const intro=$('#intro');
 const start=()=>{$('.split').classList.add('in');watch()};
-if(reduce){intro.classList.add('done');start()}else setTimeout(()=>{intro.classList.add('done');start()},2100);
+if(reduce){intro.classList.add('done');setTimeout(start)}else setTimeout(()=>{intro.classList.add('done');start()},2100);
 
 /* ================= REVEAL ================= */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.1});
