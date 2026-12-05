@@ -978,6 +978,7 @@ h2 em {
 
 .cert {
   position: relative;
+  display: block;
   padding: 0;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, #16181b, #101114);
@@ -1482,6 +1483,26 @@ h2 em {
   letter-spacing: .06em;
   overflow-wrap: anywhere;
   color: var(--muted);
+}
+
+.lightbox__verify {
+  display: inline-block;
+  margin-top: 8px;
+  font: 500 11.5px var(--font-mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #fff;
+  border-bottom: 1px solid #ffffff55;
+  transition: border-color .3s, text-shadow .3s;
+}
+
+.lightbox__verify:hover {
+  border-color: #fff;
+  text-shadow: 0 0 10px #ffffff88;
+}
+
+.lightbox__verify[hidden] {
+  display: none;
 }
 
 .lightbox__counter {

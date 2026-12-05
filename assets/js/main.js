@@ -26,9 +26,11 @@
 
   // ---------- Вивід карток ----------
 
+  // Сертифікат з бейджем веде на Credly (там Cisco підтверджує, кому він виданий).
+  // Без бейджа — відкривається скан сертифіката на весь екран.
   function renderCerts() {
-    $('#certs-list').innerHTML = CERTS.map(([file, title], i) => `
-      <button class="cert reveal" type="button" style="--i: ${i % 6}" data-index="${i}" aria-label="Відкрити сертифікат ${escapeHtml(title)}">
+    $('#certs-list').innerHTML = CERTS.map(([file, title, , badge], i) => {
+      const inner = `
         <div class="cert__photo">
           <img src="assets/img/certs/${escapeHtml(file)}.jpg" alt="Сертифікат ${escapeHtml(title)}" width="1421" height="963" loading="lazy">
         </div>
@@ -36,11 +38,18 @@
           <div class="cert__no">Nº ${pad(i + 1)} / ${CERTS.length}</div>
           <h3>${escapeHtml(title)}</h3>
           <div class="cert__meta">
-            <span>Cisco Networking Academy</span>
+            <span>${badge ? 'Перевірено Cisco · Credly ↗' : 'Cisco Networking Academy'}</span>
             <span class="cert__date">${CERT_DATE}</span>
           </div>
-        </div>
-      </button>`).join('');
+        </div>`;
+
+      if (badge) {
+        return `<a class="cert reveal" style="--i: ${i % 6}" href="${CREDLY_BADGE_URL}${badge}" target="_blank" rel="noopener"
+          aria-label="${escapeHtml(title)} — перевірити сертифікат на Credly">${inner}</a>`;
+      }
+      return `<button class="cert reveal" type="button" style="--i: ${i % 6}" data-index="${i}"
+        aria-label="Відкрити сертифікат ${escapeHtml(title)}">${inner}</button>`;
+    }).join('');
   }
 
   function renderCards(listId, items, baseUrl, icon, type, status) {
@@ -369,14 +378,17 @@
 
   const lightbox = $('#lightbox');
   const lightboxImg = $('#lightbox-img');
-  const lightboxButtons = [$('#lightbox-close'), $('#lightbox-prev'), $('#lightbox-next')];
   let currentCert = 0;
   let lastFocused = null;
   let closeTimer = null;
 
   function showCert(index) {
     currentCert = (index + CERTS.length) % CERTS.length;
-    const [file, title, id] = CERTS[currentCert];
+    const [file, title, id, badge] = CERTS[currentCert];
+
+    const verifyLink = $('#lightbox-verify');
+    verifyLink.hidden = !badge;
+    if (badge) verifyLink.href = CREDLY_BADGE_URL + badge;
 
     lightboxImg.classList.remove('is-loaded');
     lightboxImg.onload = () => requestAnimationFrame(() => lightboxImg.classList.add('is-loaded'));
@@ -409,7 +421,7 @@
   }
 
   $('#certs-list').addEventListener('click', (e) => {
-    const cert = e.target.closest('.cert');
+    const cert = e.target.closest('button.cert');
     if (cert) openLightbox(Number(cert.dataset.index));
   });
 
@@ -431,8 +443,9 @@
 
     // Не випускаємо фокус за межі вікна перегляду
     if (e.key === 'Tab') {
-      const first = lightboxButtons[0];
-      const last = lightboxButtons[lightboxButtons.length - 1];
+      const focusable = Array.from(lightbox.querySelectorAll('a[href]:not([hidden]), button'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
